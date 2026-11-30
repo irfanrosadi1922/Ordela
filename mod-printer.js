@@ -141,7 +141,7 @@ async function bleSaved(pr){
   const id=lsGet(prnKey(pr,'bleid'));if(!id||!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;
   try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id)||null}catch(e){return null}
 }
-const bleUp=s=>!!(s.dev&&s.dev.gatt.connected&&s.ch);
+const bleUp=s=>!!(s.dev&&s.dev.gatt&&s.dev.gatt.connected&&s.ch);
 async function bleConnect(pr,pick){
   pr=pr||mainPrn();const s=psOf(pr.id);
   if(!navigator.bluetooth)throw new Error('Web Bluetooth tidak didukung di browser ini. Pakai Chrome (Android/Windows/Mac) atau Bluefy (iPhone).');
@@ -179,7 +179,16 @@ async function bleAuto(){
   }
 }
 function bleAutoSoon(ms){clearTimeout(bleTm);bleTm=setTimeout(()=>{bleTry=0;bleAuto()},ms||0)}
+/* pemicu yang dulu hilang: buka aplikasi, kembali ke depan, jaringan pulih, dan cek berkala (printer sering tidur/mati sendiri lalu menyala lagi) */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)bleAutoSoon(300)});
+window.addEventListener('online',()=>bleAutoSoon(300));
+setTimeout(()=>bleAutoSoon(0),1500);
+setInterval(()=>{if(!document.hidden&&!bleBusy)bleAuto()},20000);
 async function sendBLE(pr,data){
+  try{await sendBLE1(pr,data)}
+  catch(e){if(e&&e.name==='NotFoundError')throw e;const s=psOf(pr.id);s.ch=null;await sleep(700);await sendBLE1(pr,data)}   // koneksi basi: sambung ulang dan kirim ulang sekali
+}
+async function sendBLE1(pr,data){
   await bleConnect(pr,false);
   const s=psOf(pr.id);let size=Math.max(20,+pr.chunk||100);
   for(let i=0;i<data.length;){
