@@ -226,7 +226,9 @@ async function sendSerial(pr,data){
 function sendRawBT(data){
   let bin='';
   for(let i=0;i<data.length;i+=8192)bin+=String.fromCharCode.apply(null,data.subarray(i,i+8192));
-  location.href='intent:base64,'+btoa(bin)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+  // WebView APK tidak memproses "intent:" (diam saja, tidak ada yang tercetak); skema rawbt: langsung membuka RawBT
+  const native=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform();
+  location.href=native?'rawbt:base64,'+btoa(bin):'intent:base64,'+btoa(bin)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
 }
 async function sendTo(pr,data){
   if(pr.mode==='ble')await sendBLE(pr,data);else if(pr.mode==='serial')await sendSerial(pr,data);else sendRawBT(data);
