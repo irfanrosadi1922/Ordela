@@ -6,7 +6,7 @@
   try{if(C.getPlatform&&C.getPlatform()==='android')document.documentElement.classList.add('cap-android')}catch(e){}   /* APK Android: nav bawah dinaikkan agar tidak menempel ke tepi/gesture bar */
   var P={};
   function setNav(k,v){try{Object.defineProperty(navigator,k,{value:v,configurable:true,writable:true})}catch(e){try{navigator[k]=v}catch(e2){}}}
-  ['PushNotifications','LocalNotifications','BluetoothLe','ClassicBt','OrdelaBg'].forEach(function(n){
+  ['PushNotifications','LocalNotifications','BluetoothLe','ClassicBt','OrdelaBg','UsbPrint'].forEach(function(n){
     try{P[n]=(C.Plugins&&C.Plugins[n])||(C.registerPlugin&&C.registerPlugin(n))||null}catch(e){P[n]=null}
   });
 
@@ -30,6 +30,8 @@
   /* notifikasi native (FCM) — aktif bila APK dibuat dengan google-services.json (window.POS_FCM) */
   if(P.OrdelaBg)window.OrdelaBg={status:function(){return P.OrdelaBg.status()},set:function(on){return P.OrdelaBg.setEnabled({on:!!on})},overlay:function(){return P.OrdelaBg.requestOverlay()},battery:function(){return P.OrdelaBg.requestBattery()},info:function(){return P.OrdelaBg.openAppInfo()}};   /* layanan latar belakang + gelembung (APK) */
   /* deteksi pembayaran: baca notifikasi aplikasi e-wallet (izin Akses Notifikasi) */
+  /* printer USB langsung (kabel OTG) */
+  if(P.UsbPrint)window.OrdelaUsb={list:function(){return P.UsbPrint.list()},write:function(d){return P.UsbPrint.write(d)}};
   if(P.OrdelaBg&&P.OrdelaBg.payAccess)window.OrdelaPay={access:function(){return P.OrdelaBg.payAccess().then(function(r){return !!r.on}).catch(function(){return false})},open:function(){return P.OrdelaBg.payOpen()},pkgs:function(l){return P.OrdelaBg.paySet({pkgs:l.join(',')})},drain:function(){return P.OrdelaBg.payDrain().then(function(r){return r.q||''}).catch(function(){return ''})}};
   /* unduhan file (blob:/data:) tidak jalan di WebView: simpan lewat plugin ke folder Unduhan/Ordela */
   if(P.OrdelaBg&&P.OrdelaBg.saveFile){

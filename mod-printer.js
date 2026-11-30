@@ -230,8 +230,13 @@ function sendRawBT(data){
   const native=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform();
   location.href=native?'rawbt:base64,'+btoa(bin):'intent:base64,'+btoa(bin)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
 }
+async function sendUSB(pr,data){
+  let bin='';for(let i=0;i<data.length;i+=8192)bin+=String.fromCharCode.apply(null,data.subarray(i,i+8192));
+  await OrdelaUsb.write({data:btoa(bin)});
+}
 async function sendTo(pr,data){
-  if(pr.mode==='ble')await sendBLE(pr,data);else if(pr.mode==='serial')await sendSerial(pr,data);else sendRawBT(data);
+  if(pr.mode==='usb'){if(!window.OrdelaUsb)throw new Error('Mode USB hanya ada di aplikasi APK Android');await sendUSB(pr,data)}
+  else if(pr.mode==='ble')await sendBLE(pr,data);else if(pr.mode==='serial')await sendSerial(pr,data);else sendRawBT(data);
 }
 async function printReceipt(o){
   const p=mainPrn();
@@ -257,6 +262,7 @@ async function prnConnect(id){
   const pr=prnById(id);if(!pr)return;
   try{
     if(pr.mode==='ble'){await bleConnect(pr,true);toast('Terhubung ke '+(psOf(pr.id).dev.name||'printer'))}
+    else if(pr.mode==='usb'){const l=(await OrdelaUsb.list()).devices||[];toast(l.length?'Printer USB terdeteksi: '+l.map(d=>d.name).join(', '):'Tidak ada printer USB. Colok kabel data dan nyalakan printer')}
     else if(pr.mode==='serial'){await serialConnect(pr,true);toast('Port serial terhubung')}
     else toast('Mode ini tidak perlu koneksi manual');
   }catch(e){
@@ -276,6 +282,7 @@ function prnStatusOf(pr){
   const s=psOf(pr.id),m=pr.mode;let ok=true,t='';
   if(m==='browser')t='Memakai dialog cetak browser';
   else if(m==='rawbt')t='Dikirim lewat aplikasi RawBT';
+  else if(m==='usb')t='Kabel USB: dikirim langsung ke printer';
   else if(m==='ble'){
     ok=bleUp(s);const sv=lsGet(prnKey(pr,'blename'));
     t=ok?'Terhubung: '+(s.dev.name||'printer BLE'):s.st==='connecting'?'Menyambung ke '+(sv||'printer')+'…':'Belum terhubung'+(sv?' (tersimpan: '+sv+')':'');
@@ -416,6 +423,7 @@ function renderPrn(){
     browser:'Memakai dialog cetak bawaan browser. Cocok untuk printer USB / Wi-Fi / yang sudah terpasang di komputer atau HP. Pilih ukuran kertas yang sama dengan printer.',
     ble:IOSN()?'Untuk printer thermal Bluetooth BLE (Bluetooth 4.0+). Nyalakan printer, tekan Cari & Hubungkan, lalu pilih printer. iPhone tidak bisa memakai printer Bluetooth klasik (SPP); pakai printer yang mendukung BLE.':'Untuk printer thermal Bluetooth BLE (Bluetooth 4.0+). Klik Cari &amp; Hubungkan lalu pilih printer. Perlu Chrome (Android/Windows/Mac) atau Bluefy di iPhone; Safari tidak mendukung. Buka halaman ini sebagai file atau lewat https.',
     serial:'Untuk printer Bluetooth klasik (SPP) yang sudah di-pair di komputer (muncul sebagai port COM) atau printer USB. Hanya Chrome/Edge desktop. Atur baud rate sesuai printer (umumnya 9600 atau 115200).',
+    usb:'Printer thermal lewat kabel USB (adaptor OTG USB-B ke USB-C). Colok kabel, nyalakan printer, lalu tekan Cari & Hubungkan untuk memeriksa. Saat pertama mencetak, Android meminta izin USB: pilih Selalu izinkan.',
     rawbt:'Untuk HP Android dengan printer Bluetooth klasik: pasang aplikasi gratis RawBT dari Play Store, pair printer di RawBT, lalu cetak dari sini. Struk dikirim ke RawBT.'
   }[p.mode];
   const o=(v,t)=>`<option value="${v}" ${p.mode===v?'selected':''}>${t}</option>`;
@@ -423,7 +431,7 @@ function renderPrn(){
   <div class="panel"><h3>Koneksi</h3>
     <label class="fl">Mode cetak</label>
     <select class="fi" onchange="setOpt('prn','mode',this.value)">
-      ${o('browser',IOSN()?'AirPrint / dialog cetak iPhone':'Dialog browser (USB / Wi-Fi / driver)')}${o('ble',IOSN()?'Bluetooth BLE':'Bluetooth BLE (Web Bluetooth)')}${IOSN()?'':o('serial','Bluetooth klasik / USB (Web Serial, desktop)')+o('rawbt','Android: aplikasi RawBT')}
+      ${o('browser',IOSN()?'AirPrint / dialog cetak iPhone':'Dialog browser (USB / Wi-Fi / driver)')}${o('ble',IOSN()?'Bluetooth BLE':'Bluetooth BLE (Web Bluetooth)')}${IOSN()?'':o('serial','Bluetooth klasik / USB (Web Serial, desktop)')+o('rawbt','Android: aplikasi RawBT')}${window.OrdelaUsb?o('usb','USB langsung (kabel, APK)'):''}
     </select>
     <div class="tgls" style="margin-top:8px">${ck('autoConn','Sambung otomatis ke printer sebelumnya')}</div>
     <div class="chg" id="prnStat"></div>
@@ -439,7 +447,7 @@ function renderPrn(){
     ${(db.set.prns||[]).map(x=>{const so=(a,v,t)=>`<option value="${v}" ${a===v?'selected':''}>${t}</option>`;return `
     <div class="panel" style="margin:8px 0;box-shadow:none;border:1px solid var(--ln)">
       <div class="two"><div><label class="fl">Nama printer</label><input class="fi" maxlength="20" value="${esc(x.name)}" onchange="prnSet('${x.id}','name',this.value)"></div>
-      <div><label class="fl">Koneksi</label><select class="fi" onchange="prnSet('${x.id}','mode',this.value)">${so(x.mode,'ble','Bluetooth BLE')}${IOSN()?'':so(x.mode,'serial','Bluetooth klasik / USB (desktop)')}</select></div></div>
+      <div><label class="fl">Koneksi</label><select class="fi" onchange="prnSet('${x.id}','mode',this.value)">${so(x.mode,'ble','Bluetooth BLE')}${IOSN()?'':so(x.mode,'serial','Bluetooth klasik / USB (desktop)')}${window.OrdelaUsb?so(x.mode,'usb','USB langsung (kabel, APK)'):''}</select></div></div>
       <label class="fl">Stasiun yang dicetak di sini (pisahkan dengan koma)</label>
       <input class="fi" value="${esc((x.stations||[]).join(', '))}" placeholder="mis. Dapur, Makanan" onchange="prnSet('${x.id}','stations',this.value)">
       <div class="two" style="margin-top:8px"><div><label class="fl">Kertas</label><select class="fi" onchange="prnSet('${x.id}','paper',this.value)">${so(x.paper,'80','80 mm')}${so(x.paper,'58','58 mm')}</select></div>

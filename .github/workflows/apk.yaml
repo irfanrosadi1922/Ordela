@@ -120,6 +120,155 @@ jobs:
             case $d in *anydpi*) rm -rf "$d"; continue;; esac
             for n in ic_launcher ic_launcher_round ic_launcher_foreground; do cp icon-512.png "$d/$n.png"; done
           done
+      - name: Plugin USB printer (langsung, tanpa RawBT)
+        run: |
+          D=android/app/src/main/java/$(echo "$APPID" | tr . /)
+          mkdir -p $D
+          cat > $D/UsbPrintPlugin.java <<'JAVAEOF'
+          package com.ordela.app;
+
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.hardware.usb.UsbConstants;
+          import android.hardware.usb.UsbDevice;
+          import android.hardware.usb.UsbDeviceConnection;
+          import android.hardware.usb.UsbEndpoint;
+          import android.hardware.usb.UsbInterface;
+          import android.hardware.usb.UsbManager;
+          import android.os.Build;
+          import android.util.Base64;
+
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          import java.util.HashMap;
+
+          @CapacitorPlugin(name = "UsbPrint")
+          public class UsbPrintPlugin extends Plugin {
+              private static final String ACT = "com.ordela.app.USB_PERM";
+
+              /* antarmuka cetak: kelas printer (7) diutamakan; printer murah sering memakai kelas vendor (255) */
+              private UsbInterface findIf(UsbDevice d) {
+                  UsbInterface any = null;
+                  for (int i = 0; i < d.getInterfaceCount(); i++) {
+                      UsbInterface f = d.getInterface(i);
+                      int c = f.getInterfaceClass();
+                      if (outEp(f) == null) continue;
+                      if (c == UsbConstants.USB_CLASS_PRINTER) return f;
+                      if (any == null && c != UsbConstants.USB_CLASS_MASS_STORAGE && c != UsbConstants.USB_CLASS_HUB && c != UsbConstants.USB_CLASS_HID && c != UsbConstants.USB_CLASS_AUDIO) any = f;
+                  }
+                  return any;
+              }
+
+              private UsbEndpoint outEp(UsbInterface f) {
+                  for (int i = 0; i < f.getEndpointCount(); i++) {
+                      UsbEndpoint e = f.getEndpoint(i);
+                      if (e.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK && e.getDirection() == UsbConstants.USB_DIR_OUT) return e;
+                  }
+                  return null;
+              }
+
+              private UsbManager mgr() {
+                  return (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
+              }
+
+              private UsbDevice pick(String id) {
+                  HashMap<String, UsbDevice> m = mgr().getDeviceList();
+                  if (id != null && id.length() > 0 && m.containsKey(id) && findIf(m.get(id)) != null) return m.get(id);
+                  for (UsbDevice d : m.values()) if (findIf(d) != null) return d;
+                  return null;
+              }
+
+              @PluginMethod
+              public void list(PluginCall call) {
+                  JSArray arr = new JSArray();
+                  for (UsbDevice d : mgr().getDeviceList().values()) {
+                      UsbInterface f = findIf(d);
+                      if (f == null) continue;
+                      JSObject o = new JSObject();
+                      o.put("id", d.getDeviceName());
+                      String n = null;
+                      try { n = d.getProductName(); } catch (Exception e) { }
+                      o.put("name", (n == null || n.length() == 0) ? String.format("USB %04x:%04x", d.getVendorId(), d.getProductId()) : n);
+                      o.put("printerClass", f.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER);
+                      arr.put(o);
+                  }
+                  JSObject res = new JSObject();
+                  res.put("devices", arr);
+                  call.resolve(res);
+              }
+
+              @PluginMethod
+              public void write(final PluginCall call) {
+                  final UsbDevice dev = pick(call.getString("id", ""));
+                  if (dev == null) {
+                      call.reject("Printer USB tidak ditemukan. Colok kabel (pakai kabel data) dan nyalakan printer.");
+                      return;
+                  }
+                  final UsbManager um = mgr();
+                  if (um.hasPermission(dev)) {
+                      doWrite(call, um, dev);
+                      return;
+                  }
+                  final Context ctx = getContext();
+                  BroadcastReceiver r = new BroadcastReceiver() {
+                      @Override
+                      public void onReceive(Context c, Intent i) {
+                          try { ctx.unregisterReceiver(this); } catch (Exception e) { }
+                          if (um.hasPermission(dev)) doWrite(call, um, dev);
+                          else call.reject("Izin USB ditolak. Cetak lagi lalu pilih OK / Selalu izinkan.");
+                      }
+                  };
+                  IntentFilter fl = new IntentFilter(ACT);
+                  if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(r, fl, 4);   /* RECEIVER_NOT_EXPORTED */
+                  else ctx.registerReceiver(r, fl);
+                  int pf = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;   /* UsbManager mengisi extra pada intent ini */
+                  um.requestPermission(dev, PendingIntent.getBroadcast(ctx, 0, new Intent(ACT).setPackage(ctx.getPackageName()), pf));
+              }
+
+              private void doWrite(final PluginCall call, final UsbManager um, final UsbDevice dev) {
+                  final String b64 = call.getString("data", "");
+                  new Thread(new Runnable() {
+                      @Override
+                      public void run() {
+                          UsbDeviceConnection conn = null;
+                          UsbInterface f = null;
+                          try {
+                              f = findIf(dev);
+                              UsbEndpoint ep = outEp(f);
+                              conn = um.openDevice(dev);
+                              if (conn == null) { call.reject("Gagal membuka printer USB"); return; }
+                              if (!conn.claimInterface(f, true)) { call.reject("Printer USB dipakai aplikasi lain"); return; }
+                              byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                              int off = 0;
+                              while (off < bytes.length) {
+                                  int n = Math.min(4096, bytes.length - off);
+                                  byte[] part = new byte[n];
+                                  System.arraycopy(bytes, off, part, 0, n);
+                                  int r = conn.bulkTransfer(ep, part, n, 5000);
+                                  if (r < 0) { call.reject("Printer USB tidak merespons. Cek kabel dan nyalakan ulang printer."); return; }
+                                  off += n;
+                                  try { Thread.sleep(5); } catch (InterruptedException ie) { }
+                              }
+                              call.resolve();
+                          } catch (Exception e) {
+                              call.reject("Gagal mengirim ke printer USB: " + e.getMessage());
+                          } finally {
+                              try { if (conn != null && f != null) conn.releaseInterface(f); } catch (Exception e) { }
+                              try { if (conn != null) conn.close(); } catch (Exception e) { }
+                          }
+                      }
+                  }).start();
+              }
+          }
+          JAVAEOF
       - name: Plugin Bluetooth klasik (printer thermal)
         run: |
           D=android/app/src/main/java/$(echo "$APPID" | tr . /)
@@ -364,6 +513,7 @@ jobs:
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(ClassicBtPlugin.class);
+                  registerPlugin(UsbPrintPlugin.class);
                   registerPlugin(OrdelaBgPlugin.class);
                   super.onCreate(savedInstanceState);
                   requestOrdelaPermissions();
