@@ -1016,3 +1016,8 @@ html[data-skin] #v-riw .bar h2,html[data-skin] #v-riw .ph h3,html[data-skin] .bn
 .adr .ti{--c:var(--ad)!important}
 html[data-skin] .bar{min-height:44px;align-items:center}
 html[data-skin] #v-riw .bar h2{font-size:20px}
+
+/* Nav "expanding label": tab tidak aktif hanya ikon, tab aktif menampilkan ikon + teks (nama tetap ada di aria-label) */
+html[data-skin] #bnav button{flex:1;flex-direction:row;gap:0;font-size:0!important;text-shadow:none;white-space:nowrap}
+html[data-skin] #bnav button .bi{width:auto;height:auto;min-width:0}
+html[data-skin] #bnav button.on{flex:2.4;gap:7px;font-size:13.5px!important;font-weight:600}
