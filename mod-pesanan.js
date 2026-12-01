@@ -26,10 +26,15 @@ const coUrl=t=>{const q=[];if(storeCode())q.push('s='+encodeURIComponent(storeCo
 function coSetPub(v){db.set.pubUrl=String(v||'').trim();save();coQrDraw()}
 function ago(t){const s=Math.max(0,(Date.now()-new Date(t))/1000|0);if(s<60)return'baru saja';if(s<3600)return Math.floor(s/60)+' mnt lalu';if(s<86400)return Math.floor(s/3600)+' jam lalu';return new Date(t).toLocaleDateString(dloc())}
 /* bunyi, notifikasi sistem, layar tetap menyala */
-function coAudio(){try{if(!CO.aud){const C=window.AudioContext||window.webkitAudioContext;if(C)CO.aud=new C()}if(CO.aud&&CO.aud.state==='suspended')CO.aud.resume()}catch(e){}return CO.aud}
-function coBeep(){
+function coAudio(){try{if(!CO.aud){const C=window.AudioContext||window.webkitAudioContext;if(C)CO.aud=new C()}if(CO.aud&&CO.aud.state==='suspended')CO.aud.resume().then(()=>{CO.audOk=1}).catch(()=>{});
+    if(CO.aud&&CO.aud.state==='running')CO.audOk=1;
+    // konteks audio yang terus 'running' menahan aliran suara dan membuat musik/YouTube di HP mengecil: tidurkan lagi saat tidak dipakai
+    clearTimeout(CO.audT);CO.audT=setTimeout(()=>{try{CO.aud.suspend()}catch(e){}},2000)}catch(e){}return CO.aud}
+async function coBeep(){
   if(!coPref('sound',true))return;
-  const a=coAudio();if(!a||a.state!=='running')return;
+  const a=coAudio();if(!a)return;
+  if(a.state!=='running'){try{await a.resume()}catch(e){}}
+  if(a.state!=='running')return;
   const t=a.currentTime;
   [[880,0],[1175,.18],[880,.45],[1175,.63]].forEach(([f,d])=>{
     const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;
@@ -434,7 +439,7 @@ function renderCo(full){
     if(Notification.permission==='default')msgs.push(['neg','<i class="ic" data-ic="bell"></i>Notifikasi belum aktif <button class="tag" type="button" onclick="coSetNotif(true)">Aktifkan</button>']);
     else if(Notification.permission==='denied')msgs.push(['neg','<i class="ic" data-ic="bell"></i>Notifikasi diblokir di browser']);
   }
-  if(!CO.aud||CO.aud.state!=='running')msgs.push(['neg','<i class="ic" data-ic="mute"></i>Ketuk layar untuk aktifkan bunyi']);
+  if(!CO.audOk)msgs.push(['neg','<i class="ic" data-ic="mute"></i>Ketuk layar untuk aktifkan bunyi']);
   if(coAuto()&&!coReady())msgs.push(['neg','<i class="ic" data-ic="print"></i>Printer belum terhubung']);
   if(un&&coAuto())msgs.push(['neg','<i class="ic" data-ic="clock"></i>'+un+' tiket belum tercetak']);
   $('#coStat').innerHTML=msgs.map(m=>`<div class="chg ${m[0]}" style="margin:0 0 8px"><span>${m[1]}</span></div>`).join('');
