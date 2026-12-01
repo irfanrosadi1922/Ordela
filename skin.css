@@ -1006,3 +1006,9 @@ html[data-color=pastel] :is(.pill,.search) input{border:0;border-radius:0;box-sh
 html[data-color=pastel] #v-riw button.tag{border:1.5px solid #111;border-radius:999px;background:#fff;color:#111;box-shadow:none}
 html[data-color=pastel] #v-riw button.tag.on,html[data-color=pastel] #v-riw button.tag.act{background:#111;color:#fff}
 html[data-color=pastel] #v-riw input.fi,html[data-color=pastel] .stp button{border:1.5px solid #111!important;background:#fff;box-shadow:none}
+
+/* ---- Rapikan (unslop): berat huruf, label kapital, loop hias ---- */
+.adav,.adh h2,.adc h4,.adc.w .big,.adgt h3,.adr .tx b,.rwempty b,.vc-res.big,#vcP .vc-res.big,.chat.gx .ctt,.plp,.tier,
+html[data-skin] #v-riw .bar h2,html[data-skin] #v-riw .ph h3,html[data-skin] .bnav button.on span{font-weight:600}
+.plu h5,.plt h5,.invh,.dg,.rk h4,.mgh{text-transform:none;letter-spacing:0;font-size:13px}
+.vc-stage .bf,#vcP .vc-stage .bf{animation:none}

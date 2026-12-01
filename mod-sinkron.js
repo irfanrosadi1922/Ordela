@@ -139,7 +139,7 @@ function setSt(s){
 }
 async function api(p,o){
   o=o||{};const h={'Content-Type':'application/json'};if(CL.tok)h.Authorization='Bearer '+CL.tok;
-  const r=await fetch(p,{...o,headers:h,cache:'no-store'});
+  let r;try{r=await fetch(p,{...o,headers:h,cache:'no-store'})}catch(e){if(e instanceof TypeError)e.message='Tidak ada koneksi ke server';throw e}   // pesan bawaan browser (Failed to fetch / Load failed) berbahasa Inggris
   if(r.status===401){
     let why='';try{why=((await r.clone().json())||{}).error||''}catch(e){}
     CL.tok='';setMe(null);try{localStorage.removeItem('pos_tok')}catch(e){}ssWarnHide();setSt('auth');applyAccess();showLogin(why==='kicked'?'Akun ini baru saja login di perangkat lain, jadi Anda dikeluarkan dari perangkat ini. Masuk lagi bila perlu.':why==='expired'?'Sesi Anda berakhir karena lama tidak dipakai. Masuk lagi untuk melanjutkan.':'');throw new Error('auth')}
