@@ -159,7 +159,7 @@ function opnEdit(id,el){
 function opnSum(){
   const emp=isStaffMode(),sel=OP.rows.map(r=>({r,i:find(r.id)})).filter(x=>x.i&&x.r.on&&x.r.fis!==x.i.stock);
   const q=sel.reduce((a,x)=>a+(x.r.fis-x.i.stock),0),v=sel.reduce((a,x)=>a+(x.r.fis-x.i.stock)*(+x.i.cost||0),0);
-  const b=$('#opnSum');if(b)b.innerHTML=`<span><small>Item diubah</small><b>${sel.length}</b></span><span><small>Selisih total</small><b>${q>0?'+':''}${q}</b></span>${emp?'':`<span><small>Nilai selisih (modal)</small><b class="${v<0?'neg':''}">${v<0?'− ':''}${money(Math.abs(v))}</b></span>`}`;
+  const b=$('#opnSum');if(b)b.innerHTML=`<span><small>Item diubah</small><b>${sel.length}</b></span><span><small>Selisih total</small><b>${q>0?'+':''}${q}</b></span>`;
   const g=$('#opnGo');if(g)g.disabled=!sel.length;
 }
 function opnApply(){
@@ -182,12 +182,10 @@ function opnApply(){
   <button class="btn sec" type="button" onclick="closeModal()">Selesai</button></div>`);
 }
 function opnReport(){
-  const o=S.opnDone;if(!o)return;const emp=isStaffMode();
-  const head=['Item','Kategori','Stok Sistem','Stok Fisik','Selisih'].concat(emp?[]:['Modal / unit','Nilai Selisih']).concat(['Catatan']);
-  const rows=[head].concat(o.rows.map((x,k)=>{const n=k+2,r=[x[0],x[1],{n:+x[2]||0,i:1},{n:+x[3]||0,i:1},{n:+x[4]||0,diff:1}];if(!emp){r.push(x[5]);r.push({f:`E${n}*F${n}`,v:x[4]*x[5],diff:1})}r.push(x[6]||'');return r}));
-  const n=o.rows.length+1,tq=o.rows.reduce((a,x)=>a+x[4],0);
-  rows.push(emp?['TOTAL','','','',{f:`SUM(E2:E${n})`,v:tq,diff:1},''] :['TOTAL','','','',{f:`SUM(E2:E${n})`,v:tq,diff:1},'',{f:`SUM(G2:G${n})`,v:o.rows.reduce((a,x)=>a+x[4]*x[5],0),diff:1},'']);
-  dlBlob(xlsxBuild([{name:'Hasil Opname',rows,head:1,total:1,w:[30,16,13,13,11,13,15,26]}],dec()),'hasil-stok-opname-'+dkey(new Date())+'.xlsx');
+  const o=S.opnDone;if(!o)return;
+  const rows=[['Item','Kategori','Stok Sistem','Stok Fisik','Selisih','Catatan']].concat(o.rows.map(x=>[x[0],x[1],{n:+x[2]||0,i:1},{n:+x[3]||0,i:1},{n:+x[4]||0,diff:1},x[6]||'']));
+  rows.push(['TOTAL','','','',{f:`SUM(E2:E${o.rows.length+1})`,v:o.rows.reduce((a,x)=>a+x[4],0),diff:1},'']);
+  dlBlob(xlsxBuild([{name:'Hasil Opname',rows,head:1,total:1,w:[30,16,13,13,11,30]}],dec()),'hasil-stok-opname-'+dkey(new Date())+'.xlsx');
 }
 /* ---------- add / edit item ---------- */
 /* karyawan: hanya boleh menambah stok (tidak bisa kurangi/hapus/ubah item) */

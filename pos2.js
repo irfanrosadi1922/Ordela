@@ -1036,8 +1036,8 @@ P2.scan=async function(onCode,o){
 };
 
 /* ================= STOK OPNAME (halaman sendiri) ================= */
-const OPN={q:'',cnt:{},only:'all',hl:''};
-P2.opnReset=function(){OPN.cnt={};OPN.hl='';const el=$('#v-opname');if(el)el.dataset.built='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(S.view==='opname')V.opname()};
+const OPN={q:'',cnt:{},note:{},only:'all',hl:''};
+P2.opnReset=function(){OPN.cnt={};OPN.note={};OPN.hl='';const el=$('#v-opname');if(el)el.dataset.built='';if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(S.view==='opname')V.opname()};
 const opItems=()=>db.items.filter(i=>!isB(i));
 V.opname=function(){
   const el=$('#v-opname');if(!el)return;if(el.dataset.built&&document.activeElement&&el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&document.activeElement.id!=='opQ')return;
@@ -1048,7 +1048,7 @@ V.opname=function(){
   if(OPN.only==='todo')l=l.filter(i=>!has(i.id));else if(OPN.only==='diff')l=l.filter(i=>has(i.id)&&+cnt(i.id)!==+i.stock);
   const row=i=>{const c=cnt(i.id),d=has(i.id)?Math.round((+c-i.stock)*1000)/1000:null;
     return`<div class="opr ${OPN.hl===i.id?'hl':''}" id="opr_${i.id}"><div class="th" style="width:40px;height:40px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--bg2);flex:none">${thumb(i)}</div><div class="on"><b>${esc(i.name)}${i.ns?' <small>· Bahan</small>':''}</b><small>Sistem: ${i.stock}${i.bc?' · '+esc(i.bc):''}</small></div>
-    <input type="number" inputmode="decimal" step="any" min="0" placeholder="Fisik" value="${has(i.id)?c:''}" data-id="${i.id}" oninput="P2.opSet('${i.id}',this.value)"><span class="df ${d>0?'gu':d<0?'gd':''}" id="opd_${i.id}">${d===null?'':d===0?'✓':(d>0?'+':'')+d}</span></div>`};
+    <input type="number" inputmode="decimal" step="any" min="0" placeholder="Fisik" value="${has(i.id)?c:''}" data-id="${i.id}" oninput="P2.opSet('${i.id}',this.value)"><span class="df ${d>0?'gu':d<0?'gd':''}" id="opd_${i.id}">${d===null?'':d===0?'✓':(d>0?'+':'')+d}</span><button class="opnb ${OPN.note[i.id]?'on':''}" type="button" aria-label="Catatan ${esc(i.name)}" title="Catatan" onclick="P2.opNote('${i.id}')"><i class="ic" data-ic="edit"></i></button>${OPN.note[i.id]!==undefined?`<input class="onote" maxlength="60" placeholder="Catatan item (opsional)" value="${esc(OPN.note[i.id])}" oninput="P2.opNoteSet('${i.id}',this)"></div>`:'</div>'}`};
   const first=!el.dataset.built;
   el.innerHTML=`<div class="bar"><h2><i class="ic" data-ic="check"></i>Stok Opname</h2></div>
   <p class="hint" style="margin:-4px 2px 10px">Hitung stok fisik dengan scan barcode, ketik manual, atau lewat Excel. Selisih ditinjau dulu sebelum stok berubah.</p>
@@ -1062,6 +1062,11 @@ V.opname=function(){
 };
 window.OPN_q=function(v){OPN.q=v;clearTimeout(OPN.t);OPN.t=setTimeout(()=>{const el=$('#v-opname');const f=document.activeElement;const pos=f&&f.selectionStart;V.opname();const q=$('#opQ');if(q&&f&&f.id==='opQ'){q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}},150)};
 P2.opF=function(f){OPN.only=f;V.opname()};
+P2.opNoteSet=function(id,el){OPN.note[id]=el.value;el.previousElementSibling.classList.toggle('on',!!el.value.trim())};
+P2.opNote=function(id){
+  if(OPN.note[id]===undefined)OPN.note[id]='';else if(!OPN.note[id].trim()){delete OPN.note[id]}
+  V.opname();const r=document.getElementById('opr_'+id),n=r&&r.querySelector('.onote');if(n)n.focus();
+};
 P2.opSet=function(id,v){
   OPN.cnt[id]=v;const i=find(id),d=v===''?null:Math.round((+v-i.stock)*1000)/1000,e=document.getElementById('opd_'+id);
   if(e){e.textContent=d===null?'':d===0?'✓':(d>0?'+':'')+d;e.className='df '+(d>0?'gu':d<0?'gd':'')}
@@ -1084,7 +1089,7 @@ P2.opScan=function(){
 P2.opReview=function(){
   OP.rows=[];OP.miss=[];OP.bad=[];OP.skip=0;OP.name='Hitung langsung';
   for(const i of opItems()){const c=OPN.cnt[i.id];if(c===undefined||c==='')continue;const n=parseFloat(String(c).replace(',','.'));
-    if(!isFinite(n)||n<0){OP.bad.push(i.name+' ('+c+')');continue}const fis=Math.round(n*1000)/1000;OP.rows.push({id:i.id,name:i.name,fis,note:'',on:fis!==i.stock})}
+    if(!isFinite(n)||n<0){OP.bad.push(i.name+' ('+c+')');continue}const fis=Math.round(n*1000)/1000;OP.rows.push({id:i.id,name:i.name,fis,note:String(OPN.note[i.id]||'').trim().slice(0,60),on:fis!==i.stock})}
   opnReview();
 };
 
