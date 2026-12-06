@@ -164,15 +164,17 @@ function opnSum(){
 }
 function opnApply(){
   const note=(($('#opnNote')||{}).value||'').trim(),tag='Stok opname '+new Date().toLocaleDateString(dloc(),{day:'2-digit',month:'short'})+(note?' · '+note:'');
-  const done=[];
+  const done=[],all=[];   // all = semua item yang dihitung (termasuk selisih 0) untuk laporan Excel
   OP.rows.forEach(r=>{
-    if(!r.on)return;const i=find(r.id);if(!i||isB(i)||i.stock===r.fis)return;
-    const before=i.stock,d=r.fis-before;i.stock=r.fis;logAdd(i.name,d,tag+(r.note?' ('+r.note+')':''),r.fis);
-    done.push([i.name,i.cat||'',before,r.fis,d,+i.cost||0,r.note]);
+    const i=find(r.id);if(!i||isB(i))return;
+    if(r.on&&i.stock!==r.fis){
+      const before=i.stock,d=r.fis-before;i.stock=r.fis;logAdd(i.name,d,tag+(r.note?' ('+r.note+')':''),r.fis);
+      const row=[i.name,i.cat||'',before,r.fis,d,+i.cost||0,r.note];done.push(row);all.push(row);
+    }else if(i.stock===r.fis)all.push([i.name,i.cat||'',i.stock,i.stock,0,+i.cost||0,r.note]);
   });
   if(!done.length){closeModal();return}
   db.log=db.log.slice(0,LOG_MAX);save();renderInv();if(window.P2&&P2.opnReset)P2.opnReset();
-  S.opnDone={rows:done,tag};
+  S.opnDone={rows:all,tag};
   const q=done.reduce((a,x)=>a+x[4],0);
   openModal(`<div class="lgo"><div class="lgi" style="background:var(--greenbg);color:var(--ok)"><i class="ic" data-ic="check"></i></div><h3>Stok opname selesai</h3>
   <p>${done.length} item disesuaikan (selisih total ${q>0?'+':''}${q}). Perubahan tercatat di Riwayat Perubahan Stok.</p>
